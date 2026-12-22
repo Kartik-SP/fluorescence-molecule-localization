@@ -1,0 +1,142 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,graphicx,booktabs,float}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+% Upload the PNG files from results/figures to the Overleaf project root,
+% or keep the original repository directory structure.
+% The report also compiles without the PNG files.
+\newcommand{\researchfigure}[2]{%
+  \IfFileExists{#1}{%
+    \begin{figure}[H]
+      \centering
+      \includegraphics[width=0.78\linewidth,height=4.5cm,keepaspectratio]{#1}
+      \caption{#2}
+    \end{figure}%
+  }{%
+    \IfFileExists{results/figures/#1}{%
+      \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.78\linewidth,height=4.5cm,keepaspectratio]{results/figures/#1}
+        \caption{#2}
+      \end{figure}%
+    }{}%
+  }%
+}
+
+\title{\textbf{Computational Analysis of Single-Molecule Localization Accuracy in Fluorescence Microscopy}}
+\author{Kartik Singh Panwar \\
+\small Department of Computer Engineering, Poornima University, Jaipur, India}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This project investigates the effect of Gaussian noise on single-molecule localization accuracy in simulated fluorescence microscopy images. An isolated fluorescent spot was generated using a two-dimensional Gaussian point spread function. Intensity-weighted centroid estimation and Gaussian fitting were compared at six noise levels using 50 trials per level. Gaussian fitting achieved lower mean localization error at all tested nonzero noise levels, reducing the mean error by approximately 25--58\%. Both methods achieved subpixel mean localization accuracy under the tested simulation conditions.
+\end{abstract}
+
+\section{Introduction}
+An individual fluorescent molecule appears as a blurred spot in a microscopy image due to the optical point spread function (PSF). The true position may lie between pixel centers. Subpixel localization estimates this position by analyzing the intensity distribution of the spot \cite{thompson}.
+
+The objective of this project is to investigate how increasing image noise affects localization accuracy and compare two methods: intensity-weighted centroid estimation and two-dimensional Gaussian fitting.
+
+\section{Methodology}
+\textbf{Synthetic image generation.} An isolated fluorescent spot was simulated using an isotropic Gaussian PSF:
+\[
+I(x,y)=A\exp\left(-\frac{(x-x_0)^2+(y-y_0)^2}{2\sigma^2}\right)+B
+\]
+where $A$ is the amplitude, $(x_0,y_0)$ is the true molecule position, $\sigma$ is the PSF width and $B$ is the background intensity.
+
+\textbf{Noise simulation.} Zero-mean Gaussian noise was added independently to each pixel. Floating-point intensities, including negative values, were retained to avoid clipping the noisy image.
+
+\textbf{Centroid estimation.} After subtracting the known background, negative weights were set to zero. The estimated position was obtained from weighted pixel coordinates:
+\[
+w_i=\max(I_i-B,0),\qquad
+\hat{x}=\frac{\sum_i x_i w_i}{\sum_i w_i},\qquad
+\hat{y}=\frac{\sum_i y_i w_i}{\sum_i w_i}.
+\]
+
+\textbf{Gaussian fitting.} SciPy's \texttt{curve\_fit} function \cite{scipy} was used to estimate the amplitude, center, PSF width and background by minimizing squared residuals. Both methods used the same central $13\times13$ pixel region and the same noisy image in each trial.
+
+\subsection*{Evaluation metrics}
+The localization error is the Euclidean distance between the estimated and true positions:
+\[
+e=\sqrt{(\hat{x}-x_0)^2+(\hat{y}-y_0)^2}.
+\]
+Mean error, standard deviation (SD) and root mean squared error (RMSE) were calculated across trials. RMSE is defined as
+\[
+\mathrm{RMSE}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}e_i^2}.
+\]
+Lower mean error and RMSE indicate better localization accuracy. Failed estimates were counted separately.
+
+\subsection*{Experimental setup}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value \\
+\midrule
+Image resolution & $31\times31$ pixels \\
+True molecule position & $(15.4,\ 14.7)$ pixels \\
+Amplitude and background & 200 and 10 intensity units \\
+PSF width ($\sigma$) & 2 pixels \\
+Noise standard deviation & 0, 5, 10, 20, 30, 50 intensity units \\
+Region of interest & $13\times13$ pixels \\
+Trials per noise level & 50 \\
+Random seed & 45 \\
+Total trials / estimates & 300 / 600 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The zero-noise condition was a deterministic baseline; nonzero noise trials used independent noise realizations.
+
+\section{Experimental Results}
+\subsection{Initial analysis}
+For one noisy image at noise SD 20, centroid estimation produced a localization error of 0.1263 pixels, while Gaussian fitting produced an error of 0.0479 pixels.
+% Optional: uncomment to include the initial localization visualization.
+% \researchfigure{localization.png}{True and estimated positions for a noisy fluorescent spot (noise SD 20).}
+
+\subsection{Repeated-trial analysis}
+\begin{table}[H]
+\centering
+\caption{Mean localization error and RMSE across 50 trials per noise level (pixels).}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+& \multicolumn{2}{c}{Mean error $\pm$ SD} & \multicolumn{2}{c}{RMSE} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Noise SD & Centroid & Gaussian & Centroid & Gaussian & Reduction \\
+\midrule
+0  & $0.0064\pm0.0000$ & $\approx0$ & 0.0064 & $\approx0$ & -- \\
+5  & $0.0542\pm0.0282$ & $0.0230\pm0.0126$ & 0.0610 & 0.0262 & 57.5\% \\
+10 & $0.1059\pm0.0523$ & $0.0531\pm0.0330$ & 0.1179 & 0.0623 & 49.9\% \\
+20 & $0.1759\pm0.0823$ & $0.0966\pm0.0547$ & 0.1939 & 0.1108 & 45.1\% \\
+30 & $0.2459\pm0.1269$ & $0.1571\pm0.0817$ & 0.2761 & 0.1767 & 36.1\% \\
+50 & $0.3419\pm0.1677$ & $0.2564\pm0.1169$ & 0.3801 & 0.2813 & 25.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+Reduction is the percentage decrease in mean error relative to centroid estimation.
+All 600 localization estimates succeeded. Gaussian fitting produced lower mean error and RMSE at all tested noise levels.
+\researchfigure{mean_error.png}{Mean localization error at different noise levels. Error bars show one standard deviation, not confidence intervals.}
+
+\section{Discussion}
+Localization error increased with increasing Gaussian noise for both methods. At noise SD 50, Gaussian fitting reduced mean error from 0.3419 to 0.2564 pixels. Its relative advantage decreased as noise increased. In the zero-noise case, the centroid showed a small error due to sampling and the finite region, while Gaussian fitting recovered the position to numerical precision.
+
+Gaussian fitting benefits from the fact that the simulated PSF matches the fitting model. The centroid can be affected by positive noise weights. These factors may explain the observed differences under the tested conditions.
+
+\section{Limitations}
+The experiment uses a synthetic Gaussian PSF, a fixed molecule position, brightness and width, and additive Gaussian noise. Both methods assume approximate prior spot detection. The centroid uses known background, while Gaussian fitting estimates background and uses the simulated width as an initial guess. These results do not establish performance on real microscopy images containing photon shot noise, overlapping molecules or PSF mismatch.
+
+\section{Conclusion}
+Gaussian fitting achieved lower localization error than centroid estimation under the tested conditions. Both methods achieved mean subpixel accuracy across the simulated noise levels. Future work could evaluate different molecule positions, brightness levels, realistic noise models and real fluorescence microscopy images.
+
+\begin{thebibliography}{9}
+\bibitem{thompson} R. E. Thompson, D. R. Larson and W. W. Webb, Precise nanometer localization analysis for individual fluorescent probes, \textit{Biophysical Journal}, 2002. \href{https://doi.org/10.1016/S0006-3495(02)75618-X}{DOI: 10.1016/S0006-3495(02)75618-X}.
+\bibitem{scipy} SciPy, Nonlinear least-squares fitting, \href{https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.curve_fit.html}{\texttt{curve\_fit} documentation}.
+\end{thebibliography}
+
+\textbf{GitHub repository:} \url{https://github.com/Kartik-SP/fluorescence-molecule-localization}
+
+\end{document}
